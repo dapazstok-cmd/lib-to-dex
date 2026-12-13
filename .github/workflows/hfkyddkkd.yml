@@ -1,0 +1,53 @@
+
+name: Lib to classes.dex
+
+on:
+  workflow_dispatch:
+    inputs:
+      lib_name:
+        description: "Pilih library dari repository"
+        required: true
+        type: choice
+        options:
+          - libalpha_input.so
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Cek Library
+        run: |
+          echo "Memeriksa file library..."
+
+          LIB="${{ inputs.lib_name }}"
+
+          if [ ! -f "$LIB" ]; then
+            echo "::error::File $LIB tidak ditemukan di root repository"
+            echo "Daftar file:"
+            ls -lah
+            exit 1
+          fi
+
+          echo "Library ditemukan:"
+          ls -lh "$LIB"
+
+      - name: Siapkan Output
+        run: |
+          mkdir -p out
+          cp "${{ inputs.lib_name }}" out/
+
+      - name: Informasi Library
+        run: |
+          echo "Nama: ${{ inputs.lib_name }}"
+          file "out/${{ inputs.lib_name }}"
+
+      - name: Upload Hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-output
+          path: out/${{ inputs.lib_name }}
+          if-no-files-found: error
