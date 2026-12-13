@@ -1,0 +1,37 @@
+name: Select Native Library
+
+on:
+  workflow_dispatch:
+    inputs:
+      lib_name:
+        description: "Pilih file library dari folder libs/"
+        required: true
+        type: choice
+        options:
+          - libalpha_input.so
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cek Library
+        run: |
+          LIB="libs/${{ inputs.lib_name }}"
+
+          if [ ! -f "$LIB" ]; then
+            echo "::error::File $LIB tidak ditemukan"
+            exit 1
+          fi
+
+          echo "Library ditemukan:"
+          ls -lh "$LIB"
+
+      - name: Upload Library
+        uses: actions/upload-artifact@v4
+        with:
+          name: selected-library
+          path: libs/${{ inputs.lib_name }}
