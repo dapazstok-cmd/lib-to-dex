@@ -1,0 +1,80 @@
+name: Lib to classes.dex
+
+on:
+  workflow_dispatch:
+    inputs:
+      lib_name:
+        description: "Pilih lib (file di folder libs/)"
+        required: true
+        type: choice
+        options:
+          - mylib.jar
+          - another-lib.aar
+          # TODO: ganti dengan nama file lib kamu di folder libs/
+      min_api:
+        description: "Min API level"
+        required: false
+        default: "21"
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cek lib yang dipilih
+        run: |
+          echo "Lib tersedia di libs/:"
+          ls -1 libs/
+          if [ ! -f "libs/${{ inputs.lib_name }}" ]; then
+            echo "::error::libs/${{ inputs.lib_name }} tidak ditemukan"
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build-tools (D8)
+        run: |
+          sdkmanager "build-tools;34.0.0" "platforms;android-34"
+
+      - name: Siapkan input jar
+        run: |
+          mkdir -p work out
+          LIB="libs/${{ inputs.lib_name }}"
+          case "$LIB" in
+            *.aar)
+              unzip -o "$LIB" -d work/aar
+              cp work/aar/classes.jar work/input.jar
+              ;;
+            *.jar)
+              cp "$LIB" work/input.jar
+              ;;
+            *)
+              echo "::error::Format harus .jar atau .aar"
+              exit 1
+              ;;
+          esac
+
+      - name: Convert ke classes.dex
+        run: |
+          D8="$ANDROID_HOME/build-tools/34.0.0/d8"
+          $D8 --release \
+            --min-api "${{ inputs.min_api }}" \
+            --lib "$ANDROID_HOME/platforms/android-34/android.jar" \
+            --output out \
+            work/input.jar
+          ls -lh out
+
+      - name: Upload hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: classes-dex-${{ inputs.lib_name }}
+          path: out/*.dex
